@@ -34,7 +34,7 @@ and the text scrolls.
 | `[SIZE=16]...[/SIZE]` | Text size in points, from 6 to 96 |
 | `[CENTER]...[/CENTER]` | Centers the text in the window |
 | `[BACKGROUND=NAVY]` | Background color of the whole window, using any of [the same colors](#colors) |
-| `[BUTTON=Exit]` | Text on the button instead of "OK" |
+| `[BUTTON=Exit]` | Text on the button instead of "OK", always in bold |
 
 Tags can be upper or lower case, and can be nested. A tag that is never closed applies to the
 end of the text. Other text in square brackets is shown as written. A line with only tags on it takes up
@@ -126,6 +126,7 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
+- The button text is now bold.
 - Added the `[BUTTON=...]` tag for the text on the button.
 - Added the `/no-error` option, which exits without a window when the text file is missing or can't be read.
 - Fixed two crashes caused by unusual `[SIZE=...]` values: extremely long numbers and non-Latin digits.

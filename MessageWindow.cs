@@ -341,11 +341,12 @@ class MessageForm : Form
         box.Enter += delegate { ok.Focus(); }; // keeps the text cursor hidden
 
         ok.Text = message.Button;
+        ok.Font = new Font(Font, FontStyle.Bold);
         ok.UseMnemonic = false; // show "&" as written
         ok.AutoEllipsis = true; // for text too long for the screen
         ok.BackColor = SystemColors.Control; // stays readable on any window background
         ok.UseVisualStyleBackColor = true;
-        int buttonWidth = TextRenderer.MeasureText(ok.Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Px(24);
+        int buttonWidth = TextRenderer.MeasureText(ok.Text, ok.Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Px(24);
         ok.Size = new Size(Math.Min(MaxTextWidth(), Math.Max(Px(88), buttonWidth)), Px(28));
         ok.Click += delegate { Close(); };
 
