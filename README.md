@@ -14,9 +14,8 @@ To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
 Click OK, or press Enter or Esc, to close the window. The text file is read once, when the program
 starts, so run it again to see changes. If the file can't be read, the window says so and shows the path it tried.
 
-To exit without showing a window when the text file doesn't exist, add `/no-error`:
-`MessageWindow.exe /no-error`. It also works together with a path. If the file exists but can't be read,
-the window still says so.
+To exit without showing a window when the text file is missing or can't be read, add `/no-error`:
+`MessageWindow.exe /no-error`. It also works together with a path.
 
 ## Window size
 
@@ -121,7 +120,7 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
-- Added the `/no-error` option, which exits without a window when the text file does not exist.
+- Added the `/no-error` option, which exits without a window when the text file is missing or can't be read.
 - Fixed two crashes caused by unusual `[SIZE=...]` values: extremely long numbers and non-Latin digits.
 - Lines with only tags on them no longer leave blank lines.
 - Two `[CENTER]` blocks on one line now show on separate lines.

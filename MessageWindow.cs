@@ -1,6 +1,6 @@
 // Shows the text from message.txt in a window with an OK button.
 // Usage: MessageWindow.exe [/no-error] [path-to-text-file]
-//   /no-error   exit without showing a window if the text file doesn't exist
+//   /no-error   exit without showing a window if the text file is missing or can't be read
 //
 // Tags (upper or lower case):
 //   [RED]...[/RED]        any .NET color name: BLUE, GREEN, ORANGE, DARKRED...
@@ -483,7 +483,7 @@ static class Program
         Application.Run(new MessageForm(message));
     }
 
-    // Returns null if the file doesn't exist and noError is set. Other problems are always reported.
+    // If the file can't be read, returns an error message to show, or null if noError is set.
     static Message ReadMessage(string path, bool noError)
     {
         try
@@ -503,7 +503,7 @@ static class Program
         {
             if (!(e is IOException || e is UnauthorizedAccessException ||
                   e is ArgumentException || e is NotSupportedException)) throw;
-            if (noError && (e is FileNotFoundException || e is DirectoryNotFoundException)) return null;
+            if (noError) return null;
 
             // Built directly, because brackets in the path must not be read as tags.
             var message = new Message();
