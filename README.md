@@ -1,6 +1,7 @@
 # Notification
 
-A small Windows program that shows the text from `message.txt` in a window with an OK button.
+A small Windows program that shows the text from `message.txt` in a window titled "Notification", with an
+OK button. Tags in the text file set the color, weight and size of the text and the window's background color.
 
 ![Screenshot](screenshot.png)
 
@@ -9,8 +10,16 @@ A small Windows program that shows the text from `message.txt` in a window with 
 Keep `MessageWindow.exe` and `message.txt` in the same folder and run the .exe.
 To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
 
-The window grows to fit the text. It gets wider when a large font or a long line would otherwise wrap,
-up to 80% of the screen width and height. Beyond that, lines wrap and the text scrolls.
+Click OK, or press Enter or Esc, to close the window. The text file is read once, when the program
+starts, so run it again to see changes. If the file can't be read, the window says so and shows the path it tried.
+
+## Window size
+
+The window opens in the center of the screen and grows to fit the text. It gets wider when a large font
+or a long line would otherwise wrap, up to 80% of the screen width and height. Beyond that, lines wrap
+and the text scrolls.
+
+![Screenshot with a large heading](screenshot-large-text.png)
 
 ## Tags
 
@@ -41,10 +50,10 @@ The office closes at [ORANGE][BOLD]3 PM[/BOLD][/ORANGE] today.
 ## Colors
 
 These are all the color names you can use as tags. Close each one with a slash, as in
-`[DARKRED]...[/DARKRED]`. Names have no spaces, and hex codes can't be used as tags; they are
-listed only for reference. They also work as background colors, as in
-`[BACKGROUND=DARKRED]`. The window is white unless you set a background, so very light text colors are
-hard to read without one.
+`[DARKRED]...[/DARKRED]`. The same names work as background colors, as in `[BACKGROUND=DARKRED]`.
+Names have no spaces. The hex codes are only for reference and can't be used as tags.
+
+The window is white unless you set a background, so very light text colors are hard to read without one.
 
 ![Chart of all the colors](colors.png)
 
@@ -88,6 +97,16 @@ hard to read without one.
 
 ## Build
 
-Run `build.bat`. It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
+The source code is in `MessageWindow.cs`. To rebuild the .exe after changing it, run `build.bat`. It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
 
 The program has been tested on Linux with Mono, but not yet on Windows.
+
+## Changes
+
+All made on December 22, 2026, newest first:
+
+- The window gets wider when large or long text would otherwise wrap.
+- The title bar says "Notification" instead of "Message".
+- Added the `[BACKGROUND=...]` tag for the window's background color.
+- Listed all the supported colors in this README.
+- First version, with color, bold and size tags.
