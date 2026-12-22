@@ -16,15 +16,32 @@ To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
 | `[RED]...[/RED]` | Color. See [all 140 colors](#colors). |
 | `[BOLD]...[/BOLD]` | Bold |
 | `[SIZE=16]...[/SIZE]` | Text size in points, from 6 to 96 |
+| `[BACKGROUND=NAVY]` | Background color of the whole window, using any of [the same colors](#colors) |
 
 Tags can be upper or lower case, and can be nested. A tag that is never closed applies to the
 end of the text. Other text in square brackets is shown as written.
+
+`[BACKGROUND=...]` can go anywhere in the file and needs no closing tag. If there is more than one,
+the last one wins. Text without a color tag turns white on a dark background and black on a light one.
+For example:
+
+```
+[BACKGROUND=NAVY]
+[SIZE=16][BOLD]Reminder[/BOLD][/SIZE]
+
+The office closes at [ORANGE][BOLD]3 PM[/BOLD][/ORANGE] today.
+[YELLOW]Please save your work[/YELLOW] before you leave.
+```
+
+![Screenshot with a navy background](screenshot-background.png)
 
 ## Colors
 
 These are all the color names you can use as tags. Close each one with a slash, as in
 `[DARKRED]...[/DARKRED]`. Names have no spaces, and hex codes can't be used as tags; they are
-listed only for reference. The window background is normally white, so very light colors are hard to read.
+listed only for reference. They also work as background colors, as in
+`[BACKGROUND=DARKRED]`. The window is white unless you set a background, so very light text colors are
+hard to read without one.
 
 ![Chart of all the colors](colors.png)
 

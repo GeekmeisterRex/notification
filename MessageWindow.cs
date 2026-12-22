@@ -5,6 +5,7 @@
 //   [RED]...[/RED]        any .NET color name: BLUE, GREEN, ORANGE, DARKRED...
 //   [BOLD]...[/BOLD]      bold text
 //   [SIZE=16]...[/SIZE]   text size in points
+//   [BACKGROUND=NAVY]     background color of the whole window (no closing tag needed)
 // Tags can be nested. A tag that is never closed applies to the end of the text.
 // Anything else in square brackets is shown as ordinary text.
 
@@ -25,7 +26,7 @@ using System.Windows.Forms;
 class TextPiece
 {
     public string Text;
-    public Color Color;
+    public Color Color; // Color.Empty means the default text color
     public bool Bold;
     public float Size;
 }
@@ -35,10 +36,12 @@ static class Markup
     const float MinSize = 6, MaxSize = 96;
 
     static readonly Regex TagPattern =
-        new Regex(@"\[(/?)([A-Za-z]+)(?:=(\d+(?:\.\d+)?))?\]");
+        new Regex(@"\[(/?)([A-Za-z]+)(?:=(\d+(?:\.\d+)?|[A-Za-z]+))?\]");
 
-    public static List<TextPiece> Parse(string text, Color defaultColor, float defaultSize)
+    // "background" is Color.Empty when the text does not set one. If it is set twice, the last one wins.
+    public static List<TextPiece> Parse(string text, float defaultSize, out Color background)
     {
+        background = Color.Empty;
         var pieces = new List<TextPiece>();
         var colors = new List<Color>();
         var sizes = new List<float>();
@@ -52,7 +55,7 @@ static class Markup
             pieces.Add(new TextPiece
             {
                 Text = text.Substring(position, end - position),
-                Color = colors.Count > 0 ? colors[colors.Count - 1] : defaultColor,
+                Color = colors.Count > 0 ? colors[colors.Count - 1] : Color.Empty,
                 Size = sizes.Count > 0 ? sizes[sizes.Count - 1] : defaultSize,
                 Bold = boldDepth > 0
             });
@@ -62,18 +65,30 @@ static class Markup
         {
             bool closing = tag.Groups[1].Length > 0;
             string name = tag.Groups[2].Value.ToUpperInvariant();
-            bool hasValue = tag.Groups[3].Success;
+            string value = tag.Groups[3].Value;
+            bool hasValue = value.Length > 0;
+            bool hasNumber = hasValue && char.IsDigit(value[0]);
             Color color = Color.Empty;
 
             bool isBold = name == "BOLD" && !hasValue;
-            bool isSize = name == "SIZE" && hasValue != closing;
+            bool isSize = name == "SIZE" && (closing ? !hasValue : hasNumber);
+            bool isBackground = name == "BACKGROUND" &&
+                (closing ? !hasValue : TryGetColor(value, out color));
             bool isColor = !hasValue && TryGetColor(name, out color);
-            if (!isBold && !isSize && !isColor) continue; // not a tag: leave it in the text
+            if (!isBold && !isSize && !isBackground && !isColor) continue; // not a tag: leave it in the text
 
             addTextUpTo(tag.Index);
             position = tag.Index + tag.Length;
 
-            if (isBold)
+            if (isBackground)
+            {
+                if (!closing) background = color;
+
+                // A background tag on a line of its own should not leave a blank line.
+                bool startsLine = tag.Index == 0 || text[tag.Index - 1] == '\n';
+                if (startsLine && position < text.Length && text[position] == '\n') position++;
+            }
+            else if (isBold)
             {
                 boldDepth = closing ? Math.Max(0, boldDepth - 1) : boldDepth + 1;
             }
@@ -81,7 +96,7 @@ static class Markup
             {
                 if (!closing)
                 {
-                    float size = float.Parse(tag.Groups[3].Value, CultureInfo.InvariantCulture);
+                    float size = float.Parse(value, CultureInfo.InvariantCulture);
                     sizes.Add(Math.Max(MinSize, Math.Min(MaxSize, size)));
                 }
                 else if (sizes.Count > 0)
@@ -148,6 +163,7 @@ class MessageForm : Form
         box.Enter += delegate { ok.Focus(); }; // keeps the text cursor hidden
 
         ok.Text = "OK";
+        ok.BackColor = SystemColors.Control; // stays readable on any window background
         ok.UseVisualStyleBackColor = true;
         ok.Size = new Size(Px(88), Px(28));
         ok.Click += delegate { Close(); };
@@ -174,7 +190,14 @@ class MessageForm : Form
     {
         base.OnLoad(e);
 
-        List<TextPiece> pieces = Markup.Parse(message, box.ForeColor, DefaultTextSize);
+        Color background;
+        List<TextPiece> pieces = Markup.Parse(message, DefaultTextSize, out background);
+        if (!background.IsEmpty)
+        {
+            BackColor = box.BackColor = footer.BackColor = background;
+            box.ForeColor = IsDark(background) ? Color.White : Color.Black;
+        }
+
         box.Text = string.Concat(pieces.ConvertAll(piece => piece.Text));
 
         int start = 0;
@@ -183,7 +206,7 @@ class MessageForm : Form
         {
             var font = new Font("Segoe UI", piece.Size, piece.Bold ? FontStyle.Bold : FontStyle.Regular);
             box.Select(start, piece.Text.Length);
-            box.SelectionColor = piece.Color;
+            box.SelectionColor = piece.Color.IsEmpty ? box.ForeColor : piece.Color;
             box.SelectionFont = font;
             start += piece.Text.Length;
 
@@ -200,6 +223,12 @@ class MessageForm : Form
         box.Select(0, 0);
         box.ScrollToCaret();
         ActiveControl = ok;
+    }
+
+    // Uses perceived brightness, since green looks much brighter than blue.
+    static bool IsDark(Color color)
+    {
+        return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 < 128;
     }
 
     // Makes the window as tall as the text needs; very long text scrolls.
