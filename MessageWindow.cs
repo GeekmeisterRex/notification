@@ -141,7 +141,7 @@ class MessageForm : Form
         this.message = message;
         using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
 
-        Text = "Message";
+        Text = "Notification";
         AutoScaleMode = AutoScaleMode.None; // sizes are scaled by Px() instead
         Font = new Font("Segoe UI", 9);
         BackColor = SystemColors.Window;
