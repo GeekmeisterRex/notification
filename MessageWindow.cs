@@ -220,6 +220,42 @@ static class Rtf
     }
 }
 
+static class Contrast
+{
+    // Contrast runs from 1 (same color) to 21 (black on white). This limit catches BLUE on NAVY (1.9)
+    // and YELLOW on white (1.1), and still allows ORANGE on white (2.0) and RED on NAVY (4.0).
+    const double LowestReadable = 1.9;
+
+    public static bool IsReadable(Color text, Color background)
+    {
+        return Ratio(text, background) >= LowestReadable;
+    }
+
+    // Uses perceived brightness, since green looks much brighter than blue.
+    public static bool IsDark(Color color)
+    {
+        return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 < 128;
+    }
+
+    // The contrast ratio from the web accessibility guidelines (WCAG).
+    public static double Ratio(Color a, Color b)
+    {
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    static double Luminance(Color color)
+    {
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+    }
+
+    static double Linear(byte channel)
+    {
+        double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+}
+
 class MessageForm : Form
 {
     const string FontName = "Segoe UI";
@@ -299,14 +335,13 @@ class MessageForm : Form
         if (!background.IsEmpty)
         {
             BackColor = box.BackColor = footer.BackColor = background;
-            box.ForeColor = IsDark(background) ? Color.White : Color.Black;
+            box.ForeColor = Contrast.IsDark(background) ? Color.White : Color.Black;
         }
 
-        // Text in exactly the background color would be invisible, so show it in the default
-        // text color. Comparing the values also catches two names for one color, like AQUA and CYAN.
+        // Text too close to the background color would be hard to read, so show it in the default text color.
         foreach (TextPiece piece in pieces)
         {
-            if (piece.Color.ToArgb() == box.BackColor.ToArgb()) piece.Color = Color.Empty;
+            if (!piece.Color.IsEmpty && !Contrast.IsReadable(piece.Color, box.BackColor)) piece.Color = Color.Empty;
         }
 
         box.Rtf = Rtf.Build(pieces, FontName, box.ForeColor);
@@ -330,12 +365,6 @@ class MessageForm : Form
         ok.Location = new Point((footer.Width - ok.Width) / 2, (footer.Height - ok.Height) / 2);
         CenterToScreen();
         ActiveControl = ok;
-    }
-
-    // Uses perceived brightness, since green looks much brighter than blue.
-    static bool IsDark(Color color)
-    {
-        return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 < 128;
     }
 
     // Makes the text area wide enough that lines don't wrap, within the limits.
