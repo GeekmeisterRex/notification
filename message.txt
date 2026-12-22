@@ -1,0 +1,4 @@
+[SIZE=16][BOLD]Reminder[/BOLD][/SIZE]
+
+The office closes at [RED][BOLD]3 PM[/BOLD][/RED] today.
+[BLUE]Please save your work[/BLUE] before you leave.
