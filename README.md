@@ -40,6 +40,9 @@ of its own: if there is other text on the same line, the program starts a new li
 
 `[BACKGROUND=...]` can go anywhere in the file and needs no closing tag. If there is more than one,
 the last one wins. Text without a color tag turns white on a dark background and black on a light one.
+Text with a color tag that is identical to the background does the same, so it stays visible. Similar
+colors, such as `[GREEN]` on `DARKGREEN`, are left as they are.
+
 For example:
 
 ```
@@ -59,6 +62,7 @@ These are all the color names you can use as tags. Close each one with a slash, 
 Names have no spaces. The hex codes are only for reference and can't be used as tags.
 
 The window is white unless you set a background, so very light text colors are hard to read without one.
+`[WHITE]` text on the white window is shown in black.
 
 ![Chart of all the colors](colors.png)
 
@@ -110,6 +114,8 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
+- A tag alone on the last line no longer leaves a blank line and a scrollbar.
+- Text in the same color as the background now switches to black or white so it can be read.
 - Added the `[CENTER]` tag, and fixed a crash with some mixes of tags and line breaks when run with Mono.
 - The window gets wider when large or long text would otherwise wrap.
 - The title bar says "Notification" instead of "Message".

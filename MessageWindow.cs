@@ -140,6 +140,15 @@ static class Markup
         }
 
         addTextUpTo(text.Length);
+
+        // Tags on the last line can leave line breaks at the end, which would show as blank lines.
+        while (pieces.Count > 0)
+        {
+            TextPiece last = pieces[pieces.Count - 1];
+            last.Text = last.Text.TrimEnd('\n');
+            if (last.Text.Length > 0) break;
+            pieces.RemoveAt(pieces.Count - 1);
+        }
         return pieces;
     }
 
@@ -291,6 +300,13 @@ class MessageForm : Form
         {
             BackColor = box.BackColor = footer.BackColor = background;
             box.ForeColor = IsDark(background) ? Color.White : Color.Black;
+        }
+
+        // Text in exactly the background color would be invisible, so show it in the default
+        // text color. Comparing the values also catches two names for one color, like AQUA and CYAN.
+        foreach (TextPiece piece in pieces)
+        {
+            if (piece.Color.ToArgb() == box.BackColor.ToArgb()) piece.Color = Color.Empty;
         }
 
         box.Rtf = Rtf.Build(pieces, FontName, box.ForeColor);
