@@ -8,6 +8,7 @@
 //   [CENTER]...[/CENTER]  centers the text, on a line of its own
 //   [BACKGROUND=NAVY]     background color of the whole window (no closing tag needed)
 // Tags can be nested. A tag that is never closed applies to the end of the text.
+// A line with only tags on it takes up no space in the window.
 // Anything else in square brackets is shown as ordinary text.
 
 using System;
@@ -21,34 +22,84 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Message Window")]
+[assembly: AssemblyTitle("Notification")]
 [assembly: AssemblyVersion("1.0.0.0")]
+
+class Message
+{
+    public List<TextPiece> Pieces = new List<TextPiece>();
+    public Color Background = Color.Empty; // Color.Empty means the default window color
+}
 
 class TextPiece
 {
     public string Text;
     public Color Color; // Color.Empty means the default text color
     public bool Bold;
-    public float Size;
+    public float Size = Markup.DefaultSize;
     public bool Centered;
 }
 
 static class Markup
 {
+    public const float DefaultSize = 11;
     const float MinSize = 6, MaxSize = 96;
 
     static readonly Regex TagPattern =
-        new Regex(@"\[(/?)([A-Za-z]+)(?:=(\d+(?:\.\d+)?|[A-Za-z]+))?\]");
+        new Regex(@"\[(/?)([A-Za-z]+)(?:=([0-9]+(?:\.[0-9]+)?|[A-Za-z]+))?\]");
 
-    // "background" is Color.Empty when the text does not set one. If it is set twice, the last one wins.
-    public static List<TextPiece> Parse(string text, float defaultSize, out Color background)
+    enum TagKind { None, Bold, Center, Size, Background, Color }
+
+    // Says which tag this is, or None if it is ordinary text in square brackets.
+    static TagKind Identify(Match tag, out bool closing, out Color color)
     {
-        background = Color.Empty;
-        var pieces = new List<TextPiece>();
+        closing = tag.Groups[1].Length > 0;
+        color = Color.Empty;
+        string name = tag.Groups[2].Value.ToUpperInvariant();
+        string value = tag.Groups[3].Value;
+        bool hasValue = value.Length > 0;
+        bool hasNumber = hasValue && char.IsDigit(value[0]);
+
+        if (name == "BOLD" && !hasValue) return TagKind.Bold;
+        if (name == "CENTER" && !hasValue) return TagKind.Center;
+        if (name == "SIZE" && (closing ? !hasValue : hasNumber)) return TagKind.Size;
+        if (name == "BACKGROUND" && (closing ? !hasValue : TryGetColor(value, out color))) return TagKind.Background;
+        if (!hasValue && TryGetColor(name, out color)) return TagKind.Color;
+        return TagKind.None;
+    }
+
+    static bool IsTag(Match match)
+    {
+        bool closing;
+        Color color;
+        return Identify(match, out closing, out color) != TagKind.None;
+    }
+
+    // Joins each line that has only tags on it to the next line, so it doesn't show as a blank line.
+    static string RemoveTagOnlyLines(string text)
+    {
+        var result = new StringBuilder();
+        foreach (string line in text.Split('\n'))
+        {
+            string shown = TagPattern.Replace(line, match => IsTag(match) ? "" : match.Value);
+            bool onlyTags = shown.Length < line.Length && shown.Trim().Length == 0;
+            if (onlyTags) result.Append(line.Trim());
+            else result.Append(line).Append('\n');
+        }
+        return result.ToString();
+    }
+
+    // If the background is set more than once, the last one wins.
+    public static Message Parse(string text)
+    {
+        text = RemoveTagOnlyLines(text);
+        var message = new Message();
+        var pieces = message.Pieces;
         var colors = new List<Color>();
         var sizes = new List<float>();
         int boldDepth = 0;
         int centerDepth = 0;
+        bool centeringChanged = false; // since the last piece of text
         int position = 0;
 
         // Adds the text from the current position up to "end" in the current style.
@@ -56,92 +107,68 @@ static class Markup
         {
             if (end <= position) return;
             string added = text.Substring(position, end - position);
-            bool centered = centerDepth > 0;
 
-            // Centered text can't share a line with other text, so start a new line between them.
-            TextPiece last = pieces.Count > 0 ? pieces[pieces.Count - 1] : null;
-            if (last != null && last.Centered != centered && !last.Text.EndsWith("\n"))
+            // Centered text gets lines of its own, so start a new line where centering starts or ends.
+            if (centeringChanged && pieces.Count > 0 && !pieces[pieces.Count - 1].Text.EndsWith("\n"))
             {
                 added = added.TrimStart(' ', '\t');
                 if (added.Length == 0) return;
                 if (added[0] != '\n') added = "\n" + added;
             }
+            centeringChanged = false;
 
             pieces.Add(new TextPiece
             {
                 Text = added,
                 Color = colors.Count > 0 ? colors[colors.Count - 1] : Color.Empty,
-                Size = sizes.Count > 0 ? sizes[sizes.Count - 1] : defaultSize,
+                Size = sizes.Count > 0 ? sizes[sizes.Count - 1] : DefaultSize,
                 Bold = boldDepth > 0,
-                Centered = centered
+                Centered = centerDepth > 0
             });
         };
 
         foreach (Match tag in TagPattern.Matches(text))
         {
-            bool closing = tag.Groups[1].Length > 0;
-            string name = tag.Groups[2].Value.ToUpperInvariant();
-            string value = tag.Groups[3].Value;
-            bool hasValue = value.Length > 0;
-            bool hasNumber = hasValue && char.IsDigit(value[0]);
-            Color color = Color.Empty;
-
-            bool isBold = name == "BOLD" && !hasValue;
-            bool isCenter = name == "CENTER" && !hasValue;
-            bool isSize = name == "SIZE" && (closing ? !hasValue : hasNumber);
-            bool isBackground = name == "BACKGROUND" &&
-                (closing ? !hasValue : TryGetColor(value, out color));
-            bool isColor = !hasValue && TryGetColor(name, out color);
-            if (!isBold && !isCenter && !isSize && !isBackground && !isColor) continue; // not a tag: leave it in the text
+            bool closing;
+            Color color;
+            TagKind kind = Identify(tag, out closing, out color);
+            if (kind == TagKind.None) continue; // leave it in the text
 
             addTextUpTo(tag.Index);
             position = tag.Index + tag.Length;
 
-            if (isBackground || isCenter)
+            switch (kind)
             {
-                // One of these tags on a line of its own should not leave a blank line.
-                bool startsLine = tag.Index == 0 || text[tag.Index - 1] == '\n';
-                if (startsLine && position < text.Length && text[position] == '\n') position++;
-            }
+                case TagKind.Bold:
+                    boldDepth = closing ? Math.Max(0, boldDepth - 1) : boldDepth + 1;
+                    break;
 
-            if (isBackground)
-            {
-                if (!closing) background = color;
-            }
-            else if (isCenter)
-            {
-                centerDepth = closing ? Math.Max(0, centerDepth - 1) : centerDepth + 1;
-            }
-            else if (isBold)
-            {
-                boldDepth = closing ? Math.Max(0, boldDepth - 1) : boldDepth + 1;
-            }
-            else if (isSize)
-            {
-                if (!closing)
-                {
-                    float size = float.Parse(value, CultureInfo.InvariantCulture);
-                    sizes.Add(Math.Max(MinSize, Math.Min(MaxSize, size)));
-                }
-                else if (sizes.Count > 0)
-                {
-                    sizes.RemoveAt(sizes.Count - 1);
-                }
-            }
-            else if (!closing)
-            {
-                colors.Add(color);
-            }
-            else
-            {
-                int index = colors.LastIndexOf(color);
-                if (index >= 0) colors.RemoveAt(index);
+                case TagKind.Center:
+                    bool wasCentered = centerDepth > 0;
+                    centerDepth = closing ? Math.Max(0, centerDepth - 1) : centerDepth + 1;
+                    if (wasCentered != centerDepth > 0) centeringChanged = true;
+                    break;
+
+                case TagKind.Size:
+                    if (!closing) sizes.Add(ParseSize(tag.Groups[3].Value));
+                    else if (sizes.Count > 0) sizes.RemoveAt(sizes.Count - 1);
+                    break;
+
+                case TagKind.Background:
+                    if (!closing) message.Background = color;
+                    break;
+
+                case TagKind.Color:
+                    int index = colors.LastIndexOf(color);
+                    if (!closing) colors.Add(color);
+                    else if (index >= 0) colors.RemoveAt(index);
+                    break;
             }
         }
 
         addTextUpTo(text.Length);
 
-        // Tags on the last line can leave line breaks at the end, which would show as blank lines.
+        // Line breaks at the end would show as blank lines.
         while (pieces.Count > 0)
         {
             TextPiece last = pieces[pieces.Count - 1];
@@ -149,7 +176,14 @@ static class Markup
             if (last.Text.Length > 0) break;
             pieces.RemoveAt(pieces.Count - 1);
         }
-        return pieces;
+        return message;
+    }
+
+    static float ParseSize(string value)
+    {
+        double size; // a number too large for a double fails to parse or comes out as infinity
+        if (!double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out size)) return MaxSize;
+        return (float)Math.Max(MinSize, Math.Min(MaxSize, size));
     }
 
     static bool TryGetColor(string name, out Color color)
@@ -222,8 +256,8 @@ static class Rtf
 
 static class Contrast
 {
-    // Contrast runs from 1 (same color) to 21 (black on white). This limit catches BLUE on NAVY (1.9)
-    // and YELLOW on white (1.1), and still allows ORANGE on white (2.0) and RED on NAVY (4.0).
+    // Contrast runs from 1 (same color) to 21 (black on white). This limit catches BLUE on NAVY (1.86)
+    // and YELLOW on white (1.07), and still allows ORANGE on white (1.97) and RED on NAVY (4.00).
     const double LowestReadable = 1.9;
 
     public static bool IsReadable(Color text, Color background)
@@ -259,20 +293,21 @@ static class Contrast
 class MessageForm : Form
 {
     const string FontName = "Segoe UI";
-    const float DefaultTextSize = 11;
     const int MinWidth = 440, TextMargin = 20, FooterHeight = 52;
     const double MaxScreenShare = 0.8; // the window never takes up more of the screen than this
 
-    readonly string message;
+    readonly Message message;
     readonly RichTextBox box = new RichTextBox();
     readonly Panel footer = new Panel();
     readonly Button ok = new Button();
     readonly float scale;
+    readonly Rectangle screen; // the part of the screen that is free for windows
 
-    public MessageForm(string message)
+    public MessageForm(Message message)
     {
         this.message = message;
         using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
+        screen = Screen.FromPoint(MousePosition).WorkingArea; // the monitor in use
 
         Text = "Notification";
         AutoScaleMode = AutoScaleMode.None; // sizes are scaled by Px() instead
@@ -281,13 +316,14 @@ class MessageForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
+        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(Px(MinWidth), Px(200));
 
         box.ReadOnly = true;
         box.BorderStyle = BorderStyle.None;
         box.BackColor = SystemColors.Window;
         box.ForeColor = SystemColors.WindowText;
-        box.Font = new Font(FontName, DefaultTextSize);
+        box.Font = new Font(FontName, Markup.DefaultSize);
         box.ScrollBars = RichTextBoxScrollBars.Vertical;
         box.DetectUrls = false;
         box.TabStop = false;
@@ -316,13 +352,13 @@ class MessageForm : Form
 
     int MaxTextWidth()
     {
-        int window = (int)(Screen.PrimaryScreen.WorkingArea.Width * MaxScreenShare);
+        int window = (int)(screen.Width * MaxScreenShare);
         return Math.Max(Px(MinWidth), window) - 2 * Px(TextMargin);
     }
 
     int MaxTextHeight()
     {
-        int window = (int)(Screen.PrimaryScreen.WorkingArea.Height * MaxScreenShare);
+        int window = (int)(screen.Height * MaxScreenShare);
         return window - 2 * Px(TextMargin) - Px(FooterHeight);
     }
 
@@ -330,8 +366,8 @@ class MessageForm : Form
     {
         base.OnLoad(e);
 
-        Color background;
-        List<TextPiece> pieces = Markup.Parse(message, DefaultTextSize, out background);
+        List<TextPiece> pieces = message.Pieces;
+        Color background = message.Background;
         if (!background.IsEmpty)
         {
             BackColor = box.BackColor = footer.BackColor = background;
@@ -363,7 +399,7 @@ class MessageForm : Form
 
         ClientSize = new Size(box.Width + 2 * Px(TextMargin), box.Bottom + Px(TextMargin) + footer.Height);
         ok.Location = new Point((footer.Width - ok.Width) / 2, (footer.Height - ok.Height) / 2);
-        CenterToScreen();
+        Location = new Point(screen.X + (screen.Width - Width) / 2, screen.Y + (screen.Height - Height) / 2);
         ActiveControl = ok;
     }
 
@@ -438,7 +474,7 @@ static class Program
         Application.Run(new MessageForm(ReadMessage(path)));
     }
 
-    static string ReadMessage(string path)
+    static Message ReadMessage(string path)
     {
         try
         {
@@ -451,13 +487,18 @@ static class Program
             {
                 text = File.ReadAllText(path, Encoding.Default); // older ANSI text files
             }
-            return text.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
+            return Markup.Parse(text.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd());
         }
         catch (Exception e)
         {
             if (!(e is IOException || e is UnauthorizedAccessException ||
                   e is ArgumentException || e is NotSupportedException)) throw;
-            return "[BOLD]The message file could not be read.[/BOLD]\n" + path;
+
+            // Built directly, because brackets in the path must not be read as tags.
+            var message = new Message();
+            message.Pieces.Add(new TextPiece { Text = "The message file could not be read.", Bold = true });
+            message.Pieces.Add(new TextPiece { Text = "\n" + path });
+            return message;
         }
     }
 }

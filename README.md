@@ -1,8 +1,8 @@
 # Notification
 
 A small Windows program that shows the text from `message.txt` in a window titled "Notification", with an
-OK button. Tags in the text file set the color, weight, size
-and alignment of the text and the window's background color.
+OK button. Tags in the text file set the color, weight, size and alignment of the text, and the
+background color of the window.
 
 ![Screenshot](screenshot.png)
 
@@ -33,10 +33,12 @@ and the text scrolls.
 | `[BACKGROUND=NAVY]` | Background color of the whole window, using any of [the same colors](#colors) |
 
 Tags can be upper or lower case, and can be nested. A tag that is never closed applies to the
-end of the text. Other text in square brackets is shown as written.
+end of the text. Other text in square brackets is shown as written. A line with only tags on it takes up
+no space in the window, so you can put tags on lines of their own.
 
 `[CENTER]` can hold one line or several, and other tags can go inside it. Centered text always gets a line
-of its own: if there is other text on the same line, the program starts a new line between them.
+of its own: if there is other text on the same line, or another `[CENTER]`, the program starts a new line
+between them.
 
 `[BACKGROUND=...]` can go anywhere in the file and needs no closing tag. If there is more than one,
 the last one wins. Text without a color tag turns white on a dark background and black on a light one.
@@ -106,7 +108,8 @@ are too hard to read on white, so they are shown in black. Set a darker backgrou
 
 ## Build
 
-The source code is in `MessageWindow.cs`. To rebuild the .exe after changing it, run `build.bat`. It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
+The source code is in `MessageWindow.cs`. To rebuild the .exe after changing it, run `build.bat`.
+It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
 
 The program has been tested on Linux with Mono, but not yet on Windows.
 
@@ -114,7 +117,11 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
-- A tag alone on the last line no longer leaves a blank line and a scrollbar.
+- Fixed two crashes caused by unusual `[SIZE=...]` values: extremely long numbers and non-Latin digits.
+- Lines with only tags on them no longer leave blank lines.
+- Two `[CENTER]` blocks on one line now show on separate lines.
+- If the text file can't be read, a path with square brackets in it is shown correctly.
+- With more than one monitor, the window is sized for the monitor it opens on.
 - Text in the same color as the background, or too close to it, now switches to black or white so it can be read.
 - Added the `[CENTER]` tag, and fixed a crash with some mixes of tags and line breaks when run with Mono.
 - The window gets wider when large or long text would otherwise wrap.
