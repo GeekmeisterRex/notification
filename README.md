@@ -9,6 +9,9 @@ A small Windows program that shows the text from `message.txt` in a window with 
 Keep `MessageWindow.exe` and `message.txt` in the same folder and run the .exe.
 To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
 
+The window grows to fit the text. It gets wider when a large font or a long line would otherwise wrap,
+up to 80% of the screen width and height. Beyond that, lines wrap and the text scrolls.
+
 ## Tags
 
 | Tag | Effect |

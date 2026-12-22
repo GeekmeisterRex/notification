@@ -129,6 +129,8 @@ static class Markup
 class MessageForm : Form
 {
     const float DefaultTextSize = 11;
+    const int MinWidth = 440, TextMargin = 20, FooterHeight = 52;
+    const double MaxScreenShare = 0.8; // the window never takes up more of the screen than this
 
     readonly string message;
     readonly RichTextBox box = new RichTextBox();
@@ -148,7 +150,7 @@ class MessageForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(Px(440), Px(200));
+        ClientSize = new Size(Px(MinWidth), Px(200));
 
         box.ReadOnly = true;
         box.BorderStyle = BorderStyle.None;
@@ -159,7 +161,7 @@ class MessageForm : Form
         box.DetectUrls = false;
         box.TabStop = false;
         box.Cursor = Cursors.Default;
-        box.Bounds = new Rectangle(Px(20), Px(20), Px(400), MaxTextHeight());
+        box.Bounds = new Rectangle(Px(TextMargin), Px(TextMargin), MaxTextWidth(), MaxTextHeight());
         box.Enter += delegate { ok.Focus(); }; // keeps the text cursor hidden
 
         ok.Text = "OK";
@@ -170,7 +172,7 @@ class MessageForm : Form
 
         footer.BackColor = SystemColors.Control;
         footer.Dock = DockStyle.Bottom;
-        footer.Height = Px(52);
+        footer.Height = Px(FooterHeight);
         footer.Controls.Add(ok);
 
         Controls.Add(box);
@@ -181,9 +183,16 @@ class MessageForm : Form
 
     int Px(int value) { return (int)Math.Round(value * scale); }
 
+    int MaxTextWidth()
+    {
+        int window = (int)(Screen.PrimaryScreen.WorkingArea.Width * MaxScreenShare);
+        return Math.Max(Px(MinWidth), window) - 2 * Px(TextMargin);
+    }
+
     int MaxTextHeight()
     {
-        return Screen.PrimaryScreen.WorkingArea.Height * 2 / 3;
+        int window = (int)(Screen.PrimaryScreen.WorkingArea.Height * MaxScreenShare);
+        return window - 2 * Px(TextMargin) - Px(FooterHeight);
     }
 
     protected override void OnLoad(EventArgs e)
@@ -217,11 +226,12 @@ class MessageForm : Form
 
         box.Select(0, 0);
         box.ScrollToCaret();
-        int lastLineTop = box.GetPositionFromCharIndex(Math.Max(0, box.TextLength - 1)).Y
-            - box.GetPositionFromCharIndex(0).Y;
-        FitToText(lastLineTop + lastLineHeight);
-        box.Select(0, 0);
-        box.ScrollToCaret();
+        FitWidth();
+        FitHeight(lastLineHeight);
+
+        ClientSize = new Size(box.Width + 2 * Px(TextMargin), box.Bottom + Px(TextMargin) + footer.Height);
+        ok.Location = new Point((footer.Width - ok.Width) / 2, (footer.Height - ok.Height) / 2);
+        CenterToScreen();
         ActiveControl = ok;
     }
 
@@ -231,13 +241,53 @@ class MessageForm : Form
         return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 < 128;
     }
 
-    // Makes the window as tall as the text needs; very long text scrolls.
-    void FitToText(int textHeight)
+    // Makes the text area wide enough that lines don't wrap, within the limits.
+    // The text area starts out at its largest size, so lines that wrap now can't be avoided.
+    void FitWidth()
     {
-        box.Height = Math.Min(MaxTextHeight(), textHeight + Px(8));
-        ClientSize = new Size(Px(440), box.Bottom + Px(20) + footer.Height);
-        ok.Location = new Point((footer.Width - ok.Width) / 2, (footer.Height - ok.Height) / 2);
-        CenterToScreen();
+        int maxWidth = box.Width;
+        int fewestLines = CountDisplayedLines();
+        int widest = 0;
+
+        int start = 0;
+        foreach (string line in box.Text.Split('\n'))
+        {
+            int end = start + line.Length;
+            if (box.GetLineFromCharIndex(start) != box.GetLineFromCharIndex(end))
+            {
+                return; // this line wraps even at the largest width, so keep that width
+            }
+            widest = Math.Max(widest, box.GetPositionFromCharIndex(end).X);
+            start = end + 1;
+        }
+
+        int width = widest + Px(8);
+        if (TextHeight(0) > MaxTextHeight()) width += SystemInformation.VerticalScrollBarWidth;
+        width = Math.Max(Px(MinWidth - 2 * TextMargin), width);
+
+        box.Width = Math.Min(maxWidth, width);
+        while (box.Width < maxWidth && CountDisplayedLines() > fewestLines)
+        {
+            box.Width = Math.Min(maxWidth, box.Width + Px(8));
+        }
+    }
+
+    // Makes the text area as tall as the text needs; very long text scrolls.
+    void FitHeight(int lastLineHeight)
+    {
+        box.Height = Math.Min(MaxTextHeight(), TextHeight(lastLineHeight) + Px(8));
+    }
+
+    int CountDisplayedLines()
+    {
+        return box.GetLineFromCharIndex(box.TextLength) + 1;
+    }
+
+    int TextHeight(int lastLineHeight)
+    {
+        int lastCharacter = Math.Max(0, box.TextLength - 1);
+        return box.GetPositionFromCharIndex(lastCharacter).Y
+            - box.GetPositionFromCharIndex(0).Y + lastLineHeight;
     }
 }
 
