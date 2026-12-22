@@ -61,16 +61,22 @@ static class Markup
         closing = tag.Groups[1].Length > 0;
         color = Color.Empty;
         string name = tag.Groups[2].Value.ToUpperInvariant();
-        string value = tag.Groups[3].Value;
-        bool hasValue = value.Length > 0;
+        string value = ValueOf(tag);
+        bool hasValue = tag.Groups[3].Success;
 
         if (name == "BOLD" && !hasValue) return TagKind.Bold;
         if (name == "CENTER" && !hasValue) return TagKind.Center;
         if (name == "SIZE" && (closing ? !hasValue : NumberPattern.IsMatch(value))) return TagKind.Size;
         if (name == "BACKGROUND" && (closing ? !hasValue : TryGetColor(value, out color))) return TagKind.Background;
-        if (name == "BUTTON" && (closing ? !hasValue : value.Trim().Length > 0)) return TagKind.Button;
+        if (name == "BUTTON" && (closing ? !hasValue : value.Length > 0)) return TagKind.Button;
         if (!hasValue && TryGetColor(name, out color)) return TagKind.Color;
         return TagKind.None;
+    }
+
+    // The part after "=", or an empty string.
+    static string ValueOf(Match tag)
+    {
+        return tag.Groups[3].Value.Trim();
     }
 
     static bool IsTag(Match match)
@@ -155,7 +161,7 @@ static class Markup
                     break;
 
                 case TagKind.Size:
-                    if (!closing) sizes.Add(ParseSize(tag.Groups[3].Value));
+                    if (!closing) sizes.Add(ParseSize(ValueOf(tag)));
                     else if (sizes.Count > 0) sizes.RemoveAt(sizes.Count - 1);
                     break;
 
@@ -164,7 +170,7 @@ static class Markup
                     break;
 
                 case TagKind.Button:
-                    if (!closing) message.Button = tag.Groups[3].Value.Trim();
+                    if (!closing) message.Button = ValueOf(tag);
                     break;
 
                 case TagKind.Color:
@@ -394,6 +400,15 @@ class MessageForm : Form
         }
 
         box.Rtf = Rtf.Build(pieces, FontName, box.ForeColor);
+
+        // The Windows text box ignores the RTF alignment of the last line, so set it here.
+        // Mono gets it right already, and its text box can crash on this.
+        if (Program.OnWindows)
+        {
+            bool lastCentered = pieces.Count > 0 && pieces[pieces.Count - 1].Centered;
+            box.Select(box.TextLength, 0);
+            box.SelectionAlignment = lastCentered ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        }
         box.Select(0, 0);
 
         int lastLineHeight = box.Font.Height; // tallest text on the last line
@@ -470,6 +485,8 @@ class MessageForm : Form
 
 static class Program
 {
+    public static readonly bool OnWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
@@ -477,7 +494,7 @@ static class Program
     static void Main(string[] args)
     {
         // Keeps text sharp on high-resolution screens.
-        if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetProcessDPIAware();
+        if (OnWindows) SetProcessDPIAware();
 
         bool noError = false;
         string path = null;

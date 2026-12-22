@@ -10,6 +10,7 @@ background color of the window, and can change the text on the button.
 
 Keep `MessageWindow.exe` and `message.txt` in the same folder and run the .exe.
 To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
+Put quotes around a path that has spaces in it.
 
 Click the button, or press Enter or Esc, to close the window. The text file is read once, when the program
 starts, so run it again to see changes. If the file can't be read, the window says so and shows the path it tried.
@@ -120,12 +121,15 @@ are too hard to read on white, so they are shown in black. Set a darker backgrou
 The source code is in `MessageWindow.cs`. To rebuild the .exe after changing it, run `build.bat`.
 It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
 
-The program has been tested on Linux with Mono, but not yet on Windows.
+The program has been tested on Linux, both with Mono and with Microsoft's Windows Forms library (.NET 8) under
+Wine. It has not been run on a real Windows PC yet.
 
 ## Changes
 
 All made on December 22, 2026, newest first:
 
+- Fixed the last line of the message ignoring `[CENTER]`, or being centered when it should not be, on Windows.
+- Spaces around the value in a tag are now ignored in every tag, as in `[SIZE= 16]`.
 - The button text is now bold.
 - Added the `[BUTTON=...]` tag for the text on the button.
 - Added the `/no-error` option, which exits without a window when the text file is missing or can't be read.
