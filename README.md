@@ -2,7 +2,7 @@
 
 A small Windows program that shows the text from `message.txt` in a window titled "Notification", with an
 OK button. Tags in the text file set the color, weight, size and alignment of the text, and the
-background color of the window.
+background color of the window, and can change the text on the button.
 
 ![Screenshot](screenshot.png)
 
@@ -11,7 +11,7 @@ background color of the window.
 Keep `MessageWindow.exe` and `message.txt` in the same folder and run the .exe.
 To show a different file, pass its path: `MessageWindow.exe C:\path\to\file.txt`
 
-Click OK, or press Enter or Esc, to close the window. The text file is read once, when the program
+Click the button, or press Enter or Esc, to close the window. The text file is read once, when the program
 starts, so run it again to see changes. If the file can't be read, the window says so and shows the path it tried.
 
 To exit without showing a window when the text file is missing or can't be read, add `/no-error`:
@@ -34,6 +34,7 @@ and the text scrolls.
 | `[SIZE=16]...[/SIZE]` | Text size in points, from 6 to 96 |
 | `[CENTER]...[/CENTER]` | Centers the text in the window |
 | `[BACKGROUND=NAVY]` | Background color of the whole window, using any of [the same colors](#colors) |
+| `[BUTTON=Exit]` | Text on the button instead of "OK" |
 
 Tags can be upper or lower case, and can be nested. A tag that is never closed applies to the
 end of the text. Other text in square brackets is shown as written. A line with only tags on it takes up
@@ -48,17 +49,22 @@ the last one wins. Text without a color tag turns white on a dark background and
 Text with a color tag does the same if its color is too close to the background to read, such as `[BLUE]`
 on `NAVY` or `[RED]` on `DARKGREEN`.
 
+`[BUTTON=...]` also goes anywhere and needs no closing tag, and the last one wins. The text can have spaces
+and punctuation, but not square brackets or line breaks. The button gets wider to fit it. Clicking it closes
+the window, whatever it says.
+
 For example:
 
 ```
 [BACKGROUND=NAVY]
+[BUTTON=Exit]
 [CENTER][SIZE=16][BOLD]Reminder[/BOLD][/SIZE][/CENTER]
 
 The office closes at [ORANGE][BOLD]3 PM[/BOLD][/ORANGE] today.
 [CENTER][YELLOW]Please save your work[/YELLOW] before you leave.[/CENTER]
 ```
 
-![Screenshot with a navy background and centered lines](screenshot-background.png)
+![Screenshot with a navy background, centered lines and an Exit button](screenshot-background.png)
 
 ## Colors
 
@@ -120,6 +126,7 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
+- Added the `[BUTTON=...]` tag for the text on the button.
 - Added the `/no-error` option, which exits without a window when the text file is missing or can't be read.
 - Fixed two crashes caused by unusual `[SIZE=...]` values: extremely long numbers and non-Latin digits.
 - Lines with only tags on them no longer leave blank lines.

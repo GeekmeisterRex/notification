@@ -8,6 +8,7 @@
 //   [SIZE=16]...[/SIZE]   text size in points
 //   [CENTER]...[/CENTER]  centers the text, on a line of its own
 //   [BACKGROUND=NAVY]     background color of the whole window (no closing tag needed)
+//   [BUTTON=Exit]         text on the button instead of OK (no closing tag needed)
 // Tags can be nested. A tag that is never closed applies to the end of the text.
 // A line with only tags on it takes up no space in the window.
 // Anything else in square brackets is shown as ordinary text.
@@ -30,6 +31,7 @@ class Message
 {
     public List<TextPiece> Pieces = new List<TextPiece>();
     public Color Background = Color.Empty; // Color.Empty means the default window color
+    public string Button = "OK";
 }
 
 class TextPiece
@@ -47,9 +49,11 @@ static class Markup
     const float MinSize = 6, MaxSize = 96;
 
     static readonly Regex TagPattern =
-        new Regex(@"\[(/?)([A-Za-z]+)(?:=([0-9]+(?:\.[0-9]+)?|[A-Za-z]+))?\]");
+        new Regex(@"\[(/?)([A-Za-z]+)(?:=([^\[\]\n]+))?\]");
+    static readonly Regex NumberPattern = new Regex(@"^[0-9]+(\.[0-9]+)?$");
+    static readonly Regex NamePattern = new Regex("^[A-Za-z]+$");
 
-    enum TagKind { None, Bold, Center, Size, Background, Color }
+    enum TagKind { None, Bold, Center, Size, Background, Button, Color }
 
     // Says which tag this is, or None if it is ordinary text in square brackets.
     static TagKind Identify(Match tag, out bool closing, out Color color)
@@ -59,12 +63,12 @@ static class Markup
         string name = tag.Groups[2].Value.ToUpperInvariant();
         string value = tag.Groups[3].Value;
         bool hasValue = value.Length > 0;
-        bool hasNumber = hasValue && char.IsDigit(value[0]);
 
         if (name == "BOLD" && !hasValue) return TagKind.Bold;
         if (name == "CENTER" && !hasValue) return TagKind.Center;
-        if (name == "SIZE" && (closing ? !hasValue : hasNumber)) return TagKind.Size;
+        if (name == "SIZE" && (closing ? !hasValue : NumberPattern.IsMatch(value))) return TagKind.Size;
         if (name == "BACKGROUND" && (closing ? !hasValue : TryGetColor(value, out color))) return TagKind.Background;
+        if (name == "BUTTON" && (closing ? !hasValue : value.Trim().Length > 0)) return TagKind.Button;
         if (!hasValue && TryGetColor(name, out color)) return TagKind.Color;
         return TagKind.None;
     }
@@ -90,7 +94,7 @@ static class Markup
         return result.ToString();
     }
 
-    // If the background is set more than once, the last one wins.
+    // If the background or the button is set more than once, the last one wins.
     public static Message Parse(string text)
     {
         text = RemoveTagOnlyLines(text);
@@ -159,6 +163,10 @@ static class Markup
                     if (!closing) message.Background = color;
                     break;
 
+                case TagKind.Button:
+                    if (!closing) message.Button = tag.Groups[3].Value.Trim();
+                    break;
+
                 case TagKind.Color:
                     int index = colors.LastIndexOf(color);
                     if (!closing) colors.Add(color);
@@ -189,7 +197,7 @@ static class Markup
 
     static bool TryGetColor(string name, out Color color)
     {
-        color = Color.FromName(name);
+        color = NamePattern.IsMatch(name) ? Color.FromName(name) : Color.Empty;
         return color.IsKnownColor && !color.IsSystemColor && color.A == 255;
     }
 }
@@ -332,10 +340,13 @@ class MessageForm : Form
         box.Bounds = new Rectangle(Px(TextMargin), Px(TextMargin), MaxTextWidth(), MaxTextHeight());
         box.Enter += delegate { ok.Focus(); }; // keeps the text cursor hidden
 
-        ok.Text = "OK";
+        ok.Text = message.Button;
+        ok.UseMnemonic = false; // show "&" as written
+        ok.AutoEllipsis = true; // for text too long for the screen
         ok.BackColor = SystemColors.Control; // stays readable on any window background
         ok.UseVisualStyleBackColor = true;
-        ok.Size = new Size(Px(88), Px(28));
+        int buttonWidth = TextRenderer.MeasureText(ok.Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Px(24);
+        ok.Size = new Size(Math.Min(MaxTextWidth(), Math.Max(Px(88), buttonWidth)), Px(28));
         ok.Click += delegate { Close(); };
 
         footer.BackColor = SystemColors.Control;
@@ -396,6 +407,7 @@ class MessageForm : Form
         }
 
         FitWidth();
+        box.Width = Math.Max(box.Width, ok.Width); // leaves room for a wide button
         FitHeight(lastLineHeight);
 
         ClientSize = new Size(box.Width + 2 * Px(TextMargin), box.Bottom + Px(TextMargin) + footer.Height);
