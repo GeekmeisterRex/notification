@@ -1,5 +1,6 @@
 // Shows the text from message.txt in a window with an OK button.
-// Usage: MessageWindow.exe [path-to-text-file]
+// Usage: MessageWindow.exe [/no-error] [path-to-text-file]
+//   /no-error   exit without showing a window if the text file doesn't exist
 //
 // Tags (upper or lower case):
 //   [RED]...[/RED]        any .NET color name: BLUE, GREEN, ORANGE, DARKRED...
@@ -465,16 +466,25 @@ static class Program
         // Keeps text sharp on high-resolution screens.
         if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetProcessDPIAware();
 
+        bool noError = false;
+        string path = null;
+        foreach (string arg in args)
+        {
+            if (arg.Equals("/no-error", StringComparison.OrdinalIgnoreCase)) noError = true;
+            else if (path == null) path = arg;
+        }
+        if (path == null) path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "message.txt");
+
+        Message message = ReadMessage(path, noError);
+        if (message == null) return;
+
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-
-        string path = args.Length > 0
-            ? args[0]
-            : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "message.txt");
-        Application.Run(new MessageForm(ReadMessage(path)));
+        Application.Run(new MessageForm(message));
     }
 
-    static Message ReadMessage(string path)
+    // Returns null if the file doesn't exist and noError is set. Other problems are always reported.
+    static Message ReadMessage(string path, bool noError)
     {
         try
         {
@@ -493,6 +503,7 @@ static class Program
         {
             if (!(e is IOException || e is UnauthorizedAccessException ||
                   e is ArgumentException || e is NotSupportedException)) throw;
+            if (noError && (e is FileNotFoundException || e is DirectoryNotFoundException)) return null;
 
             // Built directly, because brackets in the path must not be read as tags.
             var message = new Message();
