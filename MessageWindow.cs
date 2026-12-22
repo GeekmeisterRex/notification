@@ -5,6 +5,7 @@
 //   [RED]...[/RED]        any .NET color name: BLUE, GREEN, ORANGE, DARKRED...
 //   [BOLD]...[/BOLD]      bold text
 //   [SIZE=16]...[/SIZE]   text size in points
+//   [CENTER]...[/CENTER]  centers the text, on a line of its own
 //   [BACKGROUND=NAVY]     background color of the whole window (no closing tag needed)
 // Tags can be nested. A tag that is never closed applies to the end of the text.
 // Anything else in square brackets is shown as ordinary text.
@@ -29,6 +30,7 @@ class TextPiece
     public Color Color; // Color.Empty means the default text color
     public bool Bold;
     public float Size;
+    public bool Centered;
 }
 
 static class Markup
@@ -46,18 +48,32 @@ static class Markup
         var colors = new List<Color>();
         var sizes = new List<float>();
         int boldDepth = 0;
+        int centerDepth = 0;
         int position = 0;
 
         // Adds the text from the current position up to "end" in the current style.
         Action<int> addTextUpTo = end =>
         {
             if (end <= position) return;
+            string added = text.Substring(position, end - position);
+            bool centered = centerDepth > 0;
+
+            // Centered text can't share a line with other text, so start a new line between them.
+            TextPiece last = pieces.Count > 0 ? pieces[pieces.Count - 1] : null;
+            if (last != null && last.Centered != centered && !last.Text.EndsWith("\n"))
+            {
+                added = added.TrimStart(' ', '\t');
+                if (added.Length == 0) return;
+                if (added[0] != '\n') added = "\n" + added;
+            }
+
             pieces.Add(new TextPiece
             {
-                Text = text.Substring(position, end - position),
+                Text = added,
                 Color = colors.Count > 0 ? colors[colors.Count - 1] : Color.Empty,
                 Size = sizes.Count > 0 ? sizes[sizes.Count - 1] : defaultSize,
-                Bold = boldDepth > 0
+                Bold = boldDepth > 0,
+                Centered = centered
             });
         };
 
@@ -71,22 +87,30 @@ static class Markup
             Color color = Color.Empty;
 
             bool isBold = name == "BOLD" && !hasValue;
+            bool isCenter = name == "CENTER" && !hasValue;
             bool isSize = name == "SIZE" && (closing ? !hasValue : hasNumber);
             bool isBackground = name == "BACKGROUND" &&
                 (closing ? !hasValue : TryGetColor(value, out color));
             bool isColor = !hasValue && TryGetColor(name, out color);
-            if (!isBold && !isSize && !isBackground && !isColor) continue; // not a tag: leave it in the text
+            if (!isBold && !isCenter && !isSize && !isBackground && !isColor) continue; // not a tag: leave it in the text
 
             addTextUpTo(tag.Index);
             position = tag.Index + tag.Length;
 
+            if (isBackground || isCenter)
+            {
+                // One of these tags on a line of its own should not leave a blank line.
+                bool startsLine = tag.Index == 0 || text[tag.Index - 1] == '\n';
+                if (startsLine && position < text.Length && text[position] == '\n') position++;
+            }
+
             if (isBackground)
             {
                 if (!closing) background = color;
-
-                // A background tag on a line of its own should not leave a blank line.
-                bool startsLine = tag.Index == 0 || text[tag.Index - 1] == '\n';
-                if (startsLine && position < text.Length && text[position] == '\n') position++;
+            }
+            else if (isCenter)
+            {
+                centerDepth = closing ? Math.Max(0, centerDepth - 1) : centerDepth + 1;
             }
             else if (isBold)
             {
@@ -126,8 +150,70 @@ static class Markup
     }
 }
 
+// Turns the text pieces into RTF, the format the text box uses for styled text.
+static class Rtf
+{
+    public static string Build(List<TextPiece> pieces, string fontName, Color defaultColor)
+    {
+        var colors = new List<Color>();
+        var body = new StringBuilder();
+        var line = new StringBuilder();
+        bool centered = false; // alignment applies to a whole line
+
+        foreach (TextPiece piece in pieces)
+        {
+            Color color = piece.Color.IsEmpty ? defaultColor : piece.Color;
+            if (!colors.Contains(color)) colors.Add(color);
+            string style = string.Format(CultureInfo.InvariantCulture, @"\cf{0}\fs{1}\b{2} ",
+                colors.IndexOf(color) + 1, (int)Math.Round(piece.Size * 2), piece.Bold ? "" : "0");
+
+            string[] parts = piece.Text.Split('\n');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (i > 0)
+                {
+                    line.Append(style).Append(@"\par").Append('\n');
+                    AddLine(body, line, centered);
+                    centered = false;
+                }
+                if (parts[i].Length == 0) continue;
+                line.Append(style);
+                AddEscaped(line, parts[i]);
+                centered |= piece.Centered;
+            }
+        }
+        AddLine(body, line, centered);
+
+        var rtf = new StringBuilder(@"{\rtf1\ansi\uc1\deff0{\fonttbl{\f0\fnil " + fontName + @";}}{\colortbl;");
+        foreach (Color color in colors)
+        {
+            rtf.AppendFormat(CultureInfo.InvariantCulture, @"\red{0}\green{1}\blue{2};", color.R, color.G, color.B);
+        }
+        return rtf.Append("}\n").Append(body).Append("}").ToString();
+    }
+
+    static void AddLine(StringBuilder body, StringBuilder line, bool centered)
+    {
+        if (line.Length == 0) return;
+        body.Append(centered ? @"\pard\qc\f0" : @"\pard\f0").Append(line);
+        line.Clear();
+    }
+
+    static void AddEscaped(StringBuilder rtf, string text)
+    {
+        foreach (char c in text)
+        {
+            if (c == '\\' || c == '{' || c == '}') rtf.Append('\\').Append(c);
+            else if (c == '\t') rtf.Append(@"\tab ");
+            else if (c > 126) rtf.Append(@"\u").Append(((short)c).ToString(CultureInfo.InvariantCulture)).Append('?');
+            else if (c >= ' ') rtf.Append(c);
+        }
+    }
+}
+
 class MessageForm : Form
 {
+    const string FontName = "Segoe UI";
     const float DefaultTextSize = 11;
     const int MinWidth = 440, TextMargin = 20, FooterHeight = 52;
     const double MaxScreenShare = 0.8; // the window never takes up more of the screen than this
@@ -145,7 +231,7 @@ class MessageForm : Form
 
         Text = "Notification";
         AutoScaleMode = AutoScaleMode.None; // sizes are scaled by Px() instead
-        Font = new Font("Segoe UI", 9);
+        Font = new Font(FontName, 9);
         BackColor = SystemColors.Window;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -156,7 +242,7 @@ class MessageForm : Form
         box.BorderStyle = BorderStyle.None;
         box.BackColor = SystemColors.Window;
         box.ForeColor = SystemColors.WindowText;
-        box.Font = new Font("Segoe UI", DefaultTextSize);
+        box.Font = new Font(FontName, DefaultTextSize);
         box.ScrollBars = RichTextBoxScrollBars.Vertical;
         box.DetectUrls = false;
         box.TabStop = false;
@@ -207,25 +293,20 @@ class MessageForm : Form
             box.ForeColor = IsDark(background) ? Color.White : Color.Black;
         }
 
-        box.Text = string.Concat(pieces.ConvertAll(piece => piece.Text));
+        box.Rtf = Rtf.Build(pieces, FontName, box.ForeColor);
+        box.Select(0, 0);
 
-        int start = 0;
         int lastLineHeight = box.Font.Height; // tallest text on the last line
         foreach (TextPiece piece in pieces)
         {
-            var font = new Font("Segoe UI", piece.Size, piece.Bold ? FontStyle.Bold : FontStyle.Regular);
-            box.Select(start, piece.Text.Length);
-            box.SelectionColor = piece.Color.IsEmpty ? box.ForeColor : piece.Color;
-            box.SelectionFont = font;
-            start += piece.Text.Length;
-
-            lastLineHeight = piece.Text.Contains("\n")
-                ? font.Height
-                : Math.Max(lastLineHeight, font.Height);
+            int height;
+            using (Font font = new Font(FontName, piece.Size, piece.Bold ? FontStyle.Bold : FontStyle.Regular))
+            {
+                height = font.Height;
+            }
+            lastLineHeight = piece.Text.Contains("\n") ? height : Math.Max(lastLineHeight, height);
         }
 
-        box.Select(0, 0);
-        box.ScrollToCaret();
         FitWidth();
         FitHeight(lastLineHeight);
 
@@ -257,7 +338,8 @@ class MessageForm : Form
             {
                 return; // this line wraps even at the largest width, so keep that width
             }
-            widest = Math.Max(widest, box.GetPositionFromCharIndex(end).X);
+            widest = Math.Max(widest,
+                box.GetPositionFromCharIndex(end).X - box.GetPositionFromCharIndex(start).X);
             start = end + 1;
         }
 
@@ -324,7 +406,7 @@ static class Program
             {
                 text = File.ReadAllText(path, Encoding.Default); // older ANSI text files
             }
-            return text.Replace("\r\n", "\n").TrimEnd();
+            return text.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
         }
         catch (Exception e)
         {

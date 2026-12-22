@@ -1,7 +1,8 @@
 # Notification
 
 A small Windows program that shows the text from `message.txt` in a window titled "Notification", with an
-OK button. Tags in the text file set the color, weight and size of the text and the window's background color.
+OK button. Tags in the text file set the color, weight, size
+and alignment of the text and the window's background color.
 
 ![Screenshot](screenshot.png)
 
@@ -28,10 +29,14 @@ and the text scrolls.
 | `[RED]...[/RED]` | Color. See [all 140 colors](#colors). |
 | `[BOLD]...[/BOLD]` | Bold |
 | `[SIZE=16]...[/SIZE]` | Text size in points, from 6 to 96 |
+| `[CENTER]...[/CENTER]` | Centers the text in the window |
 | `[BACKGROUND=NAVY]` | Background color of the whole window, using any of [the same colors](#colors) |
 
 Tags can be upper or lower case, and can be nested. A tag that is never closed applies to the
 end of the text. Other text in square brackets is shown as written.
+
+`[CENTER]` can hold one line or several, and other tags can go inside it. Centered text always gets a line
+of its own: if there is other text on the same line, the program starts a new line between them.
 
 `[BACKGROUND=...]` can go anywhere in the file and needs no closing tag. If there is more than one,
 the last one wins. Text without a color tag turns white on a dark background and black on a light one.
@@ -39,13 +44,13 @@ For example:
 
 ```
 [BACKGROUND=NAVY]
-[SIZE=16][BOLD]Reminder[/BOLD][/SIZE]
+[CENTER][SIZE=16][BOLD]Reminder[/BOLD][/SIZE][/CENTER]
 
 The office closes at [ORANGE][BOLD]3 PM[/BOLD][/ORANGE] today.
-[YELLOW]Please save your work[/YELLOW] before you leave.
+[CENTER][YELLOW]Please save your work[/YELLOW] before you leave.[/CENTER]
 ```
 
-![Screenshot with a navy background](screenshot-background.png)
+![Screenshot with a navy background and centered lines](screenshot-background.png)
 
 ## Colors
 
@@ -105,6 +110,7 @@ The program has been tested on Linux with Mono, but not yet on Windows.
 
 All made on December 22, 2026, newest first:
 
+- Added the `[CENTER]` tag, and fixed a crash with some mixes of tags and line breaks when run with Mono.
 - The window gets wider when large or long text would otherwise wrap.
 - The title bar says "Notification" instead of "Message".
 - Added the `[BACKGROUND=...]` tag for the window's background color.
