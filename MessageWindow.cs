@@ -325,6 +325,7 @@ class MessageForm : Form
         screen = Screen.FromPoint(MousePosition).WorkingArea; // the monitor in use
 
         Text = "Notification";
+        SetIcon();
         AutoScaleMode = AutoScaleMode.None; // sizes are scaled by Px() instead
         Font = new Font(FontName, 9);
         BackColor = SystemColors.Window;
@@ -365,6 +366,22 @@ class MessageForm : Form
         Controls.Add(footer);
         AcceptButton = ok; // Enter
         CancelButton = ok; // Esc
+    }
+
+    // Uses icon.ico for the window and the taskbar. build.bat also puts it on the .exe file.
+    void SetIcon()
+    {
+        try
+        {
+            using (Stream icon = typeof(MessageForm).Assembly.GetManifestResourceStream("icon.ico"))
+            {
+                if (icon != null) Icon = new Icon(icon);
+            }
+        }
+        catch (Exception)
+        {
+            // Keep the default icon: an icon that can't be used must not stop the message from showing.
+        }
     }
 
     int Px(int value) { return (int)Math.Round(value * scale); }

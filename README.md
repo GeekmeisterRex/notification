@@ -121,6 +121,9 @@ are too hard to read on white, so they are shown in black. Set a darker backgrou
 The source code is in `MessageWindow.cs`. To rebuild the .exe after changing it, run `build.bat`.
 It uses the C# compiler included with 64-bit Windows (.NET Framework 4).
 
+To use a different icon, replace `icon.ico` and run `build.bat` again. The icon is built into the .exe, so
+the .exe doesn't need `icon.ico` to run. Windows Explorer may keep showing the old icon for a while.
+
 The program has been tested on Linux, both with Mono and with Microsoft's Windows Forms library (.NET 8) under
 Wine. It has not been run on a real Windows PC yet.
 
@@ -128,6 +131,7 @@ Wine. It has not been run on a real Windows PC yet.
 
 All made on December 22, 2026, newest first:
 
+- Added an icon for the .exe, the window and the taskbar.
 - Fixed the last line of the message ignoring `[CENTER]`, or being centered when it should not be, on Windows.
 - Spaces around the value in a tag are now ignored in every tag, as in `[SIZE= 16]`.
 - The button text is now bold.
