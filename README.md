@@ -125,11 +125,18 @@ To use a different icon, replace `icon.ico` and run `build.bat` again. The icon 
 the .exe doesn't need `icon.ico` to run. Windows Explorer may keep showing the old icon for a while.
 
 The program has been tested on Linux, both with Mono and with Microsoft's Windows Forms library (.NET 8) under
-Wine. It has not been run on a real Windows PC yet.
+Wine. A copy built on Windows with `build.bat` also runs on both Windows and Linux.
 
 ## Changes
 
-All made on December 22, 2026, newest first:
+Newest first.
+
+December 24, 2026:
+
+- Fixed the included .exe crashing on Windows. It had been built against Mono's libraries and used methods that
+  Windows doesn't have. It is now built against Microsoft's .NET Framework libraries.
+
+December 22, 2026:
 
 - Added an icon for the .exe, the window and the taskbar.
 - Fixed the last line of the message ignoring `[CENTER]`, or being centered when it should not be, on Windows.
